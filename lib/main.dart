@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 void main() {
   runApp(const MyApp());
@@ -33,7 +35,35 @@ class _CurrencyConverterPageState extends State<CurrencyConverterPage> {
   String _conversionType = 'euro_to_dinar';
   String _resultat = '';
 
-  static const double _tauxChange = 3.4;
+  double _tauxChange = 3.4;
+  bool _tauxEnDirect = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _chargerTauxEnDirect();
+  }
+
+  Future<void> _chargerTauxEnDirect() async {
+    try {
+      final response = await http
+          .get(Uri.parse('https://open.er-api.com/v6/latest/EUR'))
+          .timeout(const Duration(seconds: 5));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body) as Map<String, dynamic>;
+        final rates = data['rates'] as Map<String, dynamic>?;
+        final tnd = (rates?['TND'] as num?)?.toDouble();
+
+        if (tnd != null && mounted) {
+          setState(() {
+            _tauxChange = tnd;
+            _tauxEnDirect = true;
+          });
+        }
+      }
+    } catch (_) {}
+  }
 
   void _convertir() {
     final double? montant =
@@ -136,6 +166,14 @@ class _CurrencyConverterPageState extends State<CurrencyConverterPage> {
                     letterSpacing: 0.8,
                   ),
                 ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              '1 € = ${_tauxChange.toStringAsFixed(3)} DT (${_tauxEnDirect ? 'en direct' : 'par défaut'})',
+              style: TextStyle(
+                color: Colors.grey.shade600,
+                fontSize: 12,
               ),
             ),
           ],
